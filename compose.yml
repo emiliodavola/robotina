@@ -73,10 +73,15 @@ services:
   # dejar binarios en disco ni escalar privilegios.
   # --------------------------------------------------------------------------
   egress-proxy:
-    # Tag + digest: el tag documenta el canal de upstream (`latest` existe igual),
-    # el digest es lo que hace reproducible el arranque. Sin el digest, un
-    # `up -d` puede traer otra imagen sin que nadie lo pida ni lo vea (ver #52).
-    image: ubuntu/squid:latest@sha256:6a097f68bae708cedbabd6188d68c7e2e7a38cedd05a176e1cc0ba29e3bbe029
+    # Tag + digest: el tag documenta el canal de upstream, el digest es lo que
+    # hace reproducible el arranque. Sin el digest, un `up -d` puede traer otra
+    # imagen sin que nadie lo pida ni lo vea (ver #52).
+    #
+    # La track `latest` quedo 12 meses vieja (digest del 2025-11-24, squid
+    # 6.13-0ubuntu0.24.04.3). `6.6-24.04_edge` es la track 24.04 que publica
+    # upstream y trae squid 6.14-0ubuntu0.24.04.5, la version de USN-8941-1 del
+    # 2026-10-20 (CVE-2026-61642 y compania). Verificado el 2026-12-05.
+    image: ubuntu/squid:6.6-24.04_edge@sha256:d9c34c5ab74c6dd41cf1070d9b4221aac072e67e983527ca2d41512958f77506
     container_name: egress-proxy
     restart: unless-stopped
     # El CMD de la imagen ya apunta a /etc/squid/squid.conf.
@@ -220,10 +225,11 @@ services:
       ROBOTINA_GIT_USER_NAME: ${ROBOTINA_GIT_USER_NAME:-}
       ROBOTINA_GIT_USER_EMAIL: ${ROBOTINA_GIT_USER_EMAIL:-}
       # Password del servidor de opencode, defensa en profundidad y no frontera:
-      # el puerto es loopback-only, asi que ningun par de red lo alcanza. Vacio
-      # = servidor sin autenticar. Poniendo el mismo valor en .env, Hermes y el
-      # run script de opencode lo usan para hablarle.
-      OPENCODE_SERVER_PASSWORD: ${ROBOTINA_OPENCODE_SERVER_PASSWORD:-}
+      # el puerto es loopback-only, asi que ningun par de red lo alcanza. Es
+      # OBLIGATORIA desde 2026-12: sin ella el stack no arranca, para que el
+      # server no quede sin autenticar por olvido. Hermes y el run script de
+      # opencode usan el mismo valor para hablarle.
+      OPENCODE_SERVER_PASSWORD: ${ROBOTINA_OPENCODE_SERVER_PASSWORD:?definir ROBOTINA_OPENCODE_SERVER_PASSWORD en .env}
       # Rutas, no configuracion por proceso: las necesitan tambien los `exec`
       # de operador (git config --global, engram export, go env).
       ENGRAM_DATA_DIR: /opt/data/.engram

@@ -114,7 +114,7 @@ services**, this is what changed and why:
 
    (If you can see this README, you are on the right branch.)
 
-2. Create `.env` from the template and fill in the **four mandatory** values:
+2. Create `.env` from the template and fill in the **five mandatory** values:
    compose aborts with an explicit message if any of them is missing.
 
    ```bash
@@ -127,7 +127,7 @@ services**, this is what changed and why:
    ROBOTINA_HERMES_MODEL_KEY=              # key used by Hermes
    ROBOTINA_OPENCODE_MODEL_KEY=            # key used by OpenCode
    ROBOTINA_TELEGRAM_ALLOWED_USERS=        # optional: who may use the bot
-   ROBOTINA_OPENCODE_SERVER_PASSWORD=      # optional: HTTP Basic for the server
+   ROBOTINA_OPENCODE_SERVER_PASSWORD=      # mandatory: HTTP Basic for the server
    ROBOTINA_GITHUB_TOKEN=                  # optional: fine-grained PAT
    ROBOTINA_HF_TOKEN=                      # optional: Hugging Face token (gated repos)
    ROBOTINA_GEMINI_API_KEY=                # optional: Google AI Studio key
@@ -468,17 +468,17 @@ Measured inside the running containers, not copied from documentation.
 
 | Component | Version | How it gets there |
 | --- | --- | --- |
-| opencode | 1.18.32 | glibc x64 asset, exact version pinned in `robotina/Dockerfile` |
-| Squid | 6.13 | `ubuntu/squid:latest` |
+| opencode | 1.19.6 | glibc x64 asset, exact version pinned in `robotina/Dockerfile` |
+| Squid | 6.14 | `ubuntu/squid:6.6-24.04_edge@sha256:d9c34c5…` (USN-8941-1) |
 | Hermes | — | `nousresearch/hermes-agent:v2026.9.24@sha256:fca358f12efd65bfaaca05884166f15c0e2788375ca30d77061ac1ebc96452b7` |
-| git / gh | 2.47.3 / 2.97.0 | vendor base / pinned release |
-| Go / uv / jq / ripgrep | 1.24.4 / 0.11.6 / 1.7 / 14.1.1 | vendor base / uv installer / `apk` |
-| Python | 3.13.5 | Hermes venv interpreter |
+| git / gh | 2.47.3 / 2.106.1 | vendor base / pinned release |
+| Go / uv / jq / ripgrep | 1.27.4 / 0.11.6 / 1.7 / 14.1.1 | upstream tarball / uv installer / `apt` |
+| Python | 3.13.5 (PATH) / 3.13.13 (uv) | Hermes venv / baked uv interpreter |
 | Node | v26.5.1 | vendor base |
 | R | 4.5.0 | vendor base |
-| engram | 2.2.1 | release, checksum-verified |
-| gentle-ai | 3.1.0 | release, checksum-verified |
-| taplo / marksman / codegraph | 0.10.0 / 2026-02-08 / 1.5.0 | releases pinned by tag |
+| engram | 3.7.2 | release, checksum-verified |
+| gentle-ai | 5.1.0 | release, checksum-verified |
+| taplo / marksman / codegraph | 0.10.0 / 2026-02-08 / 1.6.7 | releases pinned by tag |
 | hf (huggingface_hub) | 2.0.0 | PyPI package pinned through an `ARG` in `robotina/Dockerfile` |
 
 `robotina/Dockerfile` pins the version of opencode, gh, taplo, marksman,

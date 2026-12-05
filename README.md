@@ -104,7 +104,7 @@ lo que cambió y por qué:
 
    (Si ves este README, estás en la rama correcta.)
 
-2. Creá el `.env` a partir de la plantilla y completá las **cuatro
+2. Creá el `.env` a partir de la plantilla y completá las **cinco
    obligatorias**: compose aborta con un mensaje explícito si falta alguna.
 
    ```bash
@@ -117,7 +117,7 @@ lo que cambió y por qué:
    ROBOTINA_HERMES_MODEL_KEY=              # clave que usa Hermes
    ROBOTINA_OPENCODE_MODEL_KEY=            # clave que usa OpenCode
    ROBOTINA_TELEGRAM_ALLOWED_USERS=        # opcional: quién puede usar el bot
-   ROBOTINA_OPENCODE_SERVER_PASSWORD=      # opcional: HTTP Basic del server
+   ROBOTINA_OPENCODE_SERVER_PASSWORD=      # obligatoria: HTTP Basic del server
    ROBOTINA_GITHUB_TOKEN=                  # opcional: PAT fine-grained
    ROBOTINA_HF_TOKEN=                      # opcional: token de Hugging Face (repos gated)
    ROBOTINA_GEMINI_API_KEY=                # opcional: clave de Google AI Studio
@@ -456,17 +456,17 @@ Medido dentro de los contenedores que corren, no copiado de la documentación.
 
 | Componente | Versión | Cómo llega |
 | --- | --- | --- |
-| opencode | 1.18.32 | asset glibc x64, versión exacta pineada en `robotina/Dockerfile` |
-| Squid | 6.13 | `ubuntu/squid:latest` |
+| opencode | 1.19.6 | asset glibc x64, versión exacta pineada en `robotina/Dockerfile` |
+| Squid | 6.14 | `ubuntu/squid:6.6-24.04_edge@sha256:d9c34c5…` (USN-8941-1) |
 | Hermes | — | `nousresearch/hermes-agent:v2026.9.24@sha256:fca358f12efd65bfaaca05884166f15c0e2788375ca30d77061ac1ebc96452b7` |
-| git / gh | 2.47.3 / 2.97.0 | base vendor / release pineada |
-| Go / uv / jq / ripgrep | 1.24.4 / 0.11.6 / 1.7 / 14.1.1 | base vendor / instalador de uv / `apk` |
-| Python | 3.13.5 | intérprete del venv de Hermes |
+| git / gh | 2.47.3 / 2.106.1 | base vendor / release pineada |
+| Go / uv / jq / ripgrep | 1.27.4 / 0.11.6 / 1.7 / 14.1.1 | tarball upstream / instalador de uv / `apt` |
+| Python | 3.13.5 (PATH) / 3.13.13 (uv) | venv de Hermes / intérprete de uv horneado |
 | Node | v26.5.1 | base vendor |
 | R | 4.5.0 | base vendor |
-| engram | 2.2.1 | release, con checksum |
-| gentle-ai | 3.1.0 | release, con checksum |
-| taplo / marksman / codegraph | 0.10.0 / 2026-02-08 / 1.5.0 | releases pineadas por tag |
+| engram | 3.7.2 | release, con checksum |
+| gentle-ai | 5.1.0 | release, con checksum |
+| taplo / marksman / codegraph | 0.10.0 / 2026-02-08 / 1.6.7 | releases pineadas por tag |
 | hf (huggingface_hub) | 2.0.0 | paquete de PyPI pineado por `ARG` en `robotina/Dockerfile` |
 
 `robotina/Dockerfile` pinea la versión de opencode, gh, taplo, marksman,

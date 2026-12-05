@@ -49,24 +49,27 @@
 FROM nousresearch/hermes-agent:v2026.9.24@sha256:fca358f12efd65bfaaca05884166f15c0e2788375ca30d77061ac1ebc96452b7
 
 # --- versiones fijadas --------------------------------------------------------
-# Las tres primeras vienen de la imagen de opencode anterior (paridad). Las tres
-# siguientes son nuevas y se fijan para que el merge sea reproducible: el
-# binario de opencode cambia de assets entre releases (riesgo glibc/musl).
-#
-# Estas siete NO son visibles para Dependabot: su parser de `docker` resuelve tags
-# de `FROM` e `image:`, no valores de `ARG`, y ningun ecosistema lee un pin escrito
-# en un `ARG` (ni el de un tarball de releases de GitHub ni el de un paquete de
-# PyPI). Para esas siete esta `scripts/bump-tools.sh`, que resuelve la ultima
-# version y reescribe el pin (ver #52).
-ARG ENGRAM_VERSION=2.2.1
-ARG GENTLE_AI_VERSION=3.1.0
+# Las versiones de abajo NO son visibles para Dependabot: su parser de `docker`
+# resuelve tags de `FROM` e `image:`, no valores de `ARG`, y ningun ecosistema lee
+# un pin escrito en un `ARG` (ni el de un tarball de releases de GitHub ni el de
+# un paquete de PyPI). Para todas ellas esta `scripts/bump-tools.sh`, que resuelve
+# la ultima version y reescribe el pin (ver #52).
+ARG ENGRAM_VERSION=3.7.2
+ARG GENTLE_AI_VERSION=5.1.0
 ARG MARKSMAN_RELEASE=2026-02-08
-ARG OPENCODE_VERSION=1.18.32
-ARG GH_VERSION=2.97.0
+# marksman no publica checksums.txt: el pin es este sha256, medido sobre
+# marksman-linux-x64 de la version de arriba (2026-12-05).
+ARG MARKSMAN_SHA256=be5098e8213219269c47fc0d916a66fa31ce0602ec967475c722260aabf26087
+ARG OPENCODE_VERSION=1.19.6
+ARG GH_VERSION=2.106.1
 ARG TAPLO_VERSION=0.10.0
 # taplo no publica checksums.txt en su release: el pin es este sha256, medido
 # sobre taplo-linux-x86_64.gz de la version de arriba.
 ARG TAPLO_SHA256=8fe196b894ccf9072f98d4e1013a180306e17d244830b03986ee5e8eabeb6156
+ARG CODEGRAPH_VERSION=1.6.7
+ARG VSCODE_LANGSERVERS_VERSION=4.10.0
+ARG DOCKERFILE_LS_VERSION=0.15.0
+ARG BASEDPYRIGHT_VERSION=1.40.2
 
 # hf (el cliente de Hugging Face) viene de PyPI, no de un release ni de npm, pero
 # la regla es la misma: el ARG es la unica fuente de version. Va
@@ -77,7 +80,17 @@ ARG TAPLO_SHA256=8fe196b894ccf9072f98d4e1013a180306e17d244830b03986ee5e8eabeb615
 # unsatisfiable", mientras `hf==1.31.0` si instala. `huggingface_hub==2.0.0`
 # resuelve y ya trae el console script `hf`, asi que un solo pin cubre la
 # biblioteca y la CLI, que se versionan juntas.
-ARG HUGGINGFACE_HUB_VERSION=2.0.0
+ARG HUGGINGFACE_HUB_VERSION=2.6.0
+
+# Go se instala desde el tarball upstream y no desde `golang-go` de Debian: la
+# 1.24 que trae trixie esta fuera de soporte. sha256 medido sobre
+# go1.27.4.linux-amd64.tar.gz (descargado de go.dev/dl).
+ARG GO_VERSION=1.27.4
+ARG GO_SHA256=7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840
+
+# El interprete que hornea uv. Se fija el patch exacto para que el build no
+# dependa de cual 3.13 este publicada ese dia.
+ARG PYTHON_VERSION=3.13.13
 
 # El pin de engram se publica al contenedor para que el healthcheck pueda
 # comparar lo que CORRE contra lo que esta imagen fijo. No es decorativo: el
@@ -95,28 +108,54 @@ ENV ROBOTINA_ENGRAM_VERSION=${ENGRAM_VERSION}
 # (ver #74).
 ENV ROBOTINA_GENTLE_AI_VERSION=${GENTLE_AI_VERSION}
 
+# Python de uv y Go: los publica el healthcheck para detectar un volumen viejo
+# (robotina_uv_python) o un binario de Debian viejo (go 1.24).
+ENV ROBOTINA_UV_PYTHON_VERSION=${PYTHON_VERSION}
+ENV ROBOTINA_GO_VERSION=${GO_VERSION}
+
 # pipefail: las verificaciones de checksum usan `grep ... | sha256sum -c -`.
 # Sin esto, un grep que no matchea no corta el build y la verificacion podria
 # pasar con entrada vacia. dash (el /bin/sh de Debian) no tiene pipefail.
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
+# apt-get upgrade puede tocar tzdata/openssl y el build no tiene TTY.
+ENV DEBIAN_FRONTEND=noninteractive
+
 # --- 1. toolchain que la vendor NO trae ---------------------------------------
 # Lo que YA esta y no se reinstala: bash, tar, xz, tzdata, ca-certificates,
 # node, npm, uv, git, curl, python3, procps (ps/pgrep/pkill), ripgrep.
-# Lo que falta de verdad: jq (merge del overlay), go (paridad de toolchain),
-# iproute2 (ss, la sonda de bind de EP1), R + toolchain de compilacion (el LSP
-# de R) y las libs de desarrollo que languageserver compila en su cadena
-# (fs/stringi/xml2): sin libuv-dev la cadena entera cae con "uv.h not found".
+# Lo que falta de verdad: jq (merge del overlay), iproute2 (ss, la sonda de bind
+# de EP1), R + toolchain de compilacion (el LSP de R) y las libs de desarrollo
+# que languageserver compila en su cadena (fs/stringi/xml2): sin libuv-dev la
+# cadena entera cae con "uv.h not found". Go NO se instala aca: va upstream en el
+# paso 1b porque la 1.24 de trixie esta fuera de soporte.
 # ripgrep y procps quedan en la lista a proposito: reinstalarlos es un no-op de
 # apt y garantiza el inventario aunque la base cambie.
+# `apt-get upgrade` consume los parches de Debian 13.8/security que la base
+# vendor no trae: sin esto, glibc/OpenSSL/curl/nghttp2 quedan en la foto del dia
+# en que se construyo la base (medido 2026-12-05: 91 paquetes atrasados).
 RUN apt-get update \
+ && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends \
-      jq ripgrep procps iproute2 golang-go \
+      jq ripgrep procps iproute2 \
       r-base r-base-dev \
       gcc g++ gfortran make pkg-config \
       libxml2-dev libssl-dev zlib1g-dev libuv1-dev libicu-dev libcurl4-openssl-dev \
- && rm -rf /var/lib/apt/lists/* \
- && command -v jq rg go ss R gcc g++ gfortran make
+  && rm -rf /var/lib/apt/lists/* \
+  && command -v jq rg ss R gcc g++ gfortran make
+
+# --- 1b. Go upstream ---------------------------------------------------------
+# Debian trixie trae golang-go 1.24, que upstream ya no soporta. El tarball
+# upstream va fijado por version + sha256 y se instala en /usr/local/go; los
+# symlinks en /usr/local/bin ganan sobre /usr/bin/go.
+RUN set -eux; \
+    curl -fsSL -o /tmp/go.tar.gz "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz"; \
+    echo "${GO_SHA256}  /tmp/go.tar.gz" | sha256sum -c -; \
+    tar -C /usr/local -xzf /tmp/go.tar.gz; \
+    ln -sf /usr/local/go/bin/go /usr/local/bin/go; \
+    ln -sf /usr/local/go/bin/gofmt /usr/local/bin/gofmt; \
+    rm -f /tmp/go.tar.gz; \
+    go version | grep -F "go${GO_VERSION}"
 
 # --- 2. opencode (asset glibc) + asercion de asset ---------------------------
 # Este es el item que decide la fusion. opencode-ai publica assets por
@@ -135,7 +174,10 @@ RUN apt-get update \
 # Se assertea en positivo, que es lo que el design queria probar: el binario
 # resuelto de `opencode` es EL MISMO archivo (mismo inode) que el asset x64, y su
 # interprete real es el loader de glibc.
-RUN npm install -g --no-fund --no-audit --loglevel=error \
+# `opencode-ai` SI necesita su `postinstall` (selecciona el asset de la
+# plataforma): no lleva `--ignore-scripts`. Se quita `--no-audit` para que el
+# build deje visible el reporte de vulnerabilidades del arbol global.
+RUN npm install -g --no-fund --loglevel=error \
       "opencode-ai@${OPENCODE_VERSION}" \
  && npm cache clean --force
 RUN set -eux; \
@@ -151,10 +193,13 @@ RUN set -eux; \
 
 # --- 3. LSP + taplo + marksman + R languageserver ----------------------------
 # Los tres npm con los mismos pins del contenedor anterior (paridad).
-RUN npm install -g --no-fund --no-audit --loglevel=error \
-      vscode-langservers-extracted@4.10.0 \
-      dockerfile-language-server-nodejs@0.15.0 \
-      basedpyright@1.39.9 \
+# Estos tres no declaran scripts de instalacion: `--ignore-scripts` corta la
+# ejecucion automatica de lifecycle scripts sin romper el paquete. Los pins van
+# por ARG para que `bump-tools.sh` los cubra.
+RUN npm install -g --no-fund --ignore-scripts --loglevel=error \
+      "vscode-langservers-extracted@${VSCODE_LANGSERVERS_VERSION}" \
+      "dockerfile-language-server-nodejs@${DOCKERFILE_LS_VERSION}" \
+      "basedpyright@${BASEDPYRIGHT_VERSION}" \
  && npm cache clean --force \
  && command -v vscode-json-language-server docker-langserver basedpyright-langserver
 
@@ -174,11 +219,13 @@ RUN set -eux; \
 # El asset glibc es un binario .NET self-contained y necesita libicu, que ya
 # instala el paso 1 (libicu-dev) — sin esa lib falla con "Couldn't find a valid
 # ICU package".
-RUN curl -fsSL -o /usr/local/bin/marksman \
-      "https://github.com/artempyanykh/marksman/releases/download/${MARKSMAN_RELEASE}/marksman-linux-x64" \
- && chmod 0755 /usr/local/bin/marksman \
- && test -x /usr/local/bin/marksman \
- && marksman --version
+RUN set -eux; \
+    curl -fsSL -o /tmp/marksman \
+      "https://github.com/artempyanykh/marksman/releases/download/${MARKSMAN_RELEASE}/marksman-linux-x64"; \
+    echo "${MARKSMAN_SHA256}  /tmp/marksman" | sha256sum -c -; \
+    install -m 0755 /tmp/marksman /usr/local/bin/marksman; \
+    test -x /usr/local/bin/marksman; \
+    marksman --version
 
 # R languageserver se compila en el build (no hay paquete). El arbol de
 # dependencias (fs, stringi, xml2, lintr, styler, roxygen2...) compila C/C++
@@ -204,8 +251,10 @@ RUN set -eux; \
 # reemplaza por un shim (eso era el arreglo para musl, y hacerlo aca rompe el
 # MCP: el wrapper resuelve `node` al lado suyo). Consecuencia aceptada: ~123 MB
 # de runtime duplicado que se quedan en la imagen.
-RUN npm install -g --no-fund --no-audit --loglevel=error \
-      @colbymchenry/codegraph@1.5.0 \
+# codegraph no declara scripts de instalacion; `--ignore-scripts` evita ejecutar
+# lifecycle scripts de sus dependencias transitivas.
+RUN npm install -g --no-fund --ignore-scripts --loglevel=error \
+      "@colbymchenry/codegraph@${CODEGRAPH_VERSION}" \
  && npm cache clean --force \
  && codegraph --version
 
@@ -242,8 +291,8 @@ ENV UV_PYTHON_INSTALL_DIR=/opt/uv/python \
     UV_TOOL_BIN_DIR=/opt/data/.local/bin \
     UV_LINK_MODE=copy \
     UV_PYTHON_PREFERENCE=only-managed
-RUN uv python install 3.13 \
- && p="$(uv python find 3.13)" \
+RUN uv python install ${PYTHON_VERSION} \
+ && p="$(uv python find ${PYTHON_VERSION})" \
  && install -d /opt/uv/bin \
  && ln -sf "$p" /opt/uv/bin/python3 \
  && ln -sf "$p" /opt/uv/bin/python \
@@ -303,9 +352,15 @@ RUN set -eux; \
     bin="$(find /tmp/ga -maxdepth 3 -type f -name gentle-ai -print -quit)"; \
     test -n "$bin"; install -m 0755 "$bin" /usr/local/bin/gentle-ai; \
     gentle-ai --version
+# gentle-ai 5.x crea `commands`, `themes`, `plugins`, `skills` y `tui-plugins`
+# con modo 0700 root:root. El oneshot `opencode-init` corre como `hermes` (uid
+# 10000) y no puede leerlos, asi que el arranque queda degradado (medido:
+# `cp: cannot access '.../commands': Permission denied`). Se normaliza el staging
+# a a+rX; los archivos no tienen secretos y el runtime los copia al bind.
 RUN mkdir -p /opt/gentle-ai-stage \
  && timeout 900 env HOME=/opt/gentle-ai-stage CI=1 \
       gentle-ai install --scope global --channel stable --agents opencode \
+ && chmod -R a+rX /opt/gentle-ai-stage \
  && echo "--- artefactos generados ---" \
  && find /opt/gentle-ai-stage -maxdepth 4 -mindepth 1 -print \
  && echo "--- fin de artefactos ---"
@@ -464,7 +519,7 @@ RUN set -eux; \
     gh --version; \
     jq --version; \
     rg --version | head -1; \
-    go version; \
+    go version | grep -F "go${GO_VERSION}"; \
     opencode --version; \
     taplo --version; \
     marksman --version; \
@@ -476,6 +531,7 @@ RUN set -eux; \
     node --version; \
     npm --version; \
     python3 --version; \
+    /opt/uv/bin/python3 --version | grep -F "Python ${PYTHON_VERSION}"; \
     R --version | head -1; \
     ss -V; \
     git --version; \
