@@ -114,7 +114,7 @@ services**, this is what changed and why:
 
    (If you can see this README, you are on the right branch.)
 
-2. Create `.env` from the template and fill in the **four mandatory** values:
+2. Create `.env` from the template and fill in the **five mandatory** values:
    compose aborts with an explicit message if any of them is missing.
 
    ```bash
@@ -127,7 +127,7 @@ services**, this is what changed and why:
    ROBOTINA_HERMES_MODEL_KEY=              # key used by Hermes
    ROBOTINA_OPENCODE_MODEL_KEY=            # key used by OpenCode
    ROBOTINA_TELEGRAM_ALLOWED_USERS=        # optional: who may use the bot
-   ROBOTINA_OPENCODE_SERVER_PASSWORD=      # optional: HTTP Basic for the server
+   ROBOTINA_OPENCODE_SERVER_PASSWORD=      # mandatory: HTTP Basic for the server
    ROBOTINA_GITHUB_TOKEN=                  # optional: fine-grained PAT
    ROBOTINA_HF_TOKEN=                      # optional: Hugging Face token (gated repos)
    ROBOTINA_GEMINI_API_KEY=                # optional: Google AI Studio key

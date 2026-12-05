@@ -225,10 +225,11 @@ services:
       ROBOTINA_GIT_USER_NAME: ${ROBOTINA_GIT_USER_NAME:-}
       ROBOTINA_GIT_USER_EMAIL: ${ROBOTINA_GIT_USER_EMAIL:-}
       # Password del servidor de opencode, defensa en profundidad y no frontera:
-      # el puerto es loopback-only, asi que ningun par de red lo alcanza. Vacio
-      # = servidor sin autenticar. Poniendo el mismo valor en .env, Hermes y el
-      # run script de opencode lo usan para hablarle.
-      OPENCODE_SERVER_PASSWORD: ${ROBOTINA_OPENCODE_SERVER_PASSWORD:-}
+      # el puerto es loopback-only, asi que ningun par de red lo alcanza. Es
+      # OBLIGATORIA desde 2026-12: sin ella el stack no arranca, para que el
+      # server no quede sin autenticar por olvido. Hermes y el run script de
+      # opencode usan el mismo valor para hablarle.
+      OPENCODE_SERVER_PASSWORD: ${ROBOTINA_OPENCODE_SERVER_PASSWORD:?definir ROBOTINA_OPENCODE_SERVER_PASSWORD en .env}
       # Rutas, no configuracion por proceso: las necesitan tambien los `exec`
       # de operador (git config --global, engram export, go env).
       ENGRAM_DATA_DIR: /opt/data/.engram

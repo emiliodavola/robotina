@@ -104,7 +104,7 @@ lo que cambió y por qué:
 
    (Si ves este README, estás en la rama correcta.)
 
-2. Creá el `.env` a partir de la plantilla y completá las **cuatro
+2. Creá el `.env` a partir de la plantilla y completá las **cinco
    obligatorias**: compose aborta con un mensaje explícito si falta alguna.
 
    ```bash
@@ -117,7 +117,7 @@ lo que cambió y por qué:
    ROBOTINA_HERMES_MODEL_KEY=              # clave que usa Hermes
    ROBOTINA_OPENCODE_MODEL_KEY=            # clave que usa OpenCode
    ROBOTINA_TELEGRAM_ALLOWED_USERS=        # opcional: quién puede usar el bot
-   ROBOTINA_OPENCODE_SERVER_PASSWORD=      # opcional: HTTP Basic del server
+   ROBOTINA_OPENCODE_SERVER_PASSWORD=      # obligatoria: HTTP Basic del server
    ROBOTINA_GITHUB_TOKEN=                  # opcional: PAT fine-grained
    ROBOTINA_HF_TOKEN=                      # opcional: token de Hugging Face (repos gated)
    ROBOTINA_GEMINI_API_KEY=                # opcional: clave de Google AI Studio
