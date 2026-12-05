@@ -98,6 +98,14 @@ config, not image contents.
 - For a security change, record the command and its observed output. A missing or unavailable
   check is reported as incomplete, not as a pass.
 
+## Issue and PR ownership (MANDATORY)
+
+Every issue and every pull request created in this repository MUST be assigned to the repository
+owner (`@emiliodavola`). Creating an unassigned issue or PR is not acceptable. When an agent
+creates an issue or a PR, it MUST add the owner as assignee in the same operation and verify the
+assignee with a read-back before reporting completion. If the assignee cannot be set, the agent
+MUST stop and report the blocker instead of publishing an unassigned issue or PR.
+
 ## Secrets
 
 Secrets travel through `.env` and environment variables. **Never** print them in logs, issues,

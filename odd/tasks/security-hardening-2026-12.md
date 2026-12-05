@@ -84,6 +84,14 @@ with a command.
 - Check: `AGENTS.md` contains the security-first section and the updated proxy/healthcheck facts.
 - Check: no Spanish prose remains in `AGENTS.md`.
 
+### S9 — Every issue and PR is assigned to the owner
+
+Every issue and every pull request created in this repository MUST be assigned to
+`@emiliodavola`, and `AGENTS.md` MUST state that this is mandatory.
+
+- Check: `gh issue view <n> --json assignees` reports `emiliodavola` for every issue.
+- Check: the PR is created with `--assignee emiliodavola` and the read-back confirms it.
+
 ## Tasks
 
 | ID | Route | Status | Linked specs | Commit |
@@ -95,6 +103,7 @@ with a command.
 | T5 | inline | pending | S6 | compose + squid + docs |
 | T6 | inline | pending | S7 | verification + tracker close |
 | T7 | inline | pending | S8 | AGENTS.md |
+| T8 | inline | pending | S9 | issues + PR |
 
 ## Log
 
@@ -122,3 +131,7 @@ with a command.
 ### L4 — User request (verbatim, 2026-12-05)
 
 > adicionalmente revisá @AGENTS.md escribilo en inglés y completalo agregandole que refuerce la seguridad absolutamente siempre, cada vez que pueda
+
+### L5 — User request (verbatim, 2026-12-05)
+
+> todos los issues y PR tienen que estar asignados a mi, agregá en @AGENTS.md eso, que sea mandatorio
