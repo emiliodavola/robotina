@@ -1,7 +1,7 @@
 # Security hardening 2026-12
 
 Objective: apply the 2026-12-05 security audit findings for `robotina` on branch
-`fix/security-hardening-2026-12`, one PR closing issues #89, #90 and #91.
+`fix/security-hardening-2026-12`, PR #92 closing issues #89, #90 and #91.
 Delivery strategy: `single-pr` (the owner explicitly requested one branch and one PR).
 Test runner: **none** — this repository declares `testing.runner: none`; verification is
 shell-level and uses the recipes below.
@@ -101,9 +101,9 @@ Every issue and every pull request created in this repository MUST be assigned t
 | T3 | inline | done | S2, S4, S5 | 6839c59 |
 | T4 | inline | done | S3 | 57d8421 |
 | T5 | inline | done | S6 | 8cc79da |
-| T6 | inline | in_progress | S7 | verification + tracker close |
+| T6 | inline | done | S7 | verification + tracker close |
 | T7 | inline | done | S8 | 4218e2d + bd4067e |
-| T8 | inline | in_progress | S9 | issues #89-#91 + PR |
+| T8 | inline | done | S9 | issues #89-#91 + PR #92 |
 
 ## Log
 
@@ -155,3 +155,10 @@ Every issue and every pull request created in this repository MUST be assigned t
 - `scripts/bump-tools.sh --check` reports all pins `al dia`, including the four new npm tools;
   `sh -n` is clean.
 - `git diff --check` is clean.
+
+### L7 — PR (2026-12-05)
+
+- Branch `fix/security-hardening-2026-12` pushed.
+- PR #92 opened against `main`, assigned to `emiliodavola`, label `type:bug`, and it
+  declares `Closes #89`, `Closes #90` and `Closes #91`.
+- The issues #89, #90 and #91 are assigned to `emiliodavola` (read-back confirmed).
