@@ -10,8 +10,7 @@
 # Por que existe: Dependabot no puede con estas dependencias. Su parser `docker`
 # resuelve tags de `FROM` y de `image:`, no valores de `ARG`, y no hay ecosistema
 # para un tarball de release de GitHub. Sin este script, "actualizar" es
-# acordarse de siete repos, siete tags, siete nombres de asset y una API mas
-# (ver #52).
+# acordarse de cada repo, cada tag, cada nombre de asset y cada API (ver #52).
 #
 # Corre en el HOST, no adentro del contenedor: edita robotina/Dockerfile y
 # consulta las APIs publicas, que son la red del build (fuera de Squid). La
@@ -68,6 +67,10 @@ marksman github artempyanykh/marksman MARKSMAN_RELEASE
 gh github cli/cli GH_VERSION
 taplo github tamasfe/taplo TAPLO_VERSION
 opencode-ai npm opencode-ai OPENCODE_VERSION
+codegraph npm @colbymchenry%2fcodegraph CODEGRAPH_VERSION
+vscode-langservers npm vscode-langservers-extracted VSCODE_LANGSERVERS_VERSION
+dockerfile-language-server npm dockerfile-language-server-nodejs DOCKERFILE_LS_VERSION
+basedpyright npm basedpyright BASEDPYRIGHT_VERSION
 huggingface-hub pypi huggingface_hub HUGGINGFACE_HUB_VERSION
 EOF
 }
@@ -138,6 +141,10 @@ write_pin() {
   TAPLO_VERSION)
     echo "    AVISO: taplo no publica checksums.txt en su release; hay que refrescar"
     echo "           TAPLO_SHA256 a mano (el build falla si no coincide)."
+    ;;
+  MARKSMAN_RELEASE)
+    echo "    AVISO: marksman no publica checksums.txt; hay que refrescar"
+    echo "           MARKSMAN_SHA256 a mano (el build falla si no coincide)."
     ;;
   GENTLE_AI_VERSION)
     echo "    AVISO: gentle-ai regenera el arbol de agentes y skills en el build."
