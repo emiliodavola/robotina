@@ -96,14 +96,14 @@ Every issue and every pull request created in this repository MUST be assigned t
 
 | ID | Route | Status | Linked specs | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | inline | pending | S1-S7 | tracker |
-| T2 | inline | pending | S1 | compose + docs |
-| T3 | inline | pending | S2, S4, S5 | Dockerfile + bump-tools |
-| T4 | inline | pending | S3 | healthcheck |
-| T5 | inline | pending | S6 | compose + squid + docs |
-| T6 | inline | pending | S7 | verification + tracker close |
-| T7 | inline | pending | S8 | AGENTS.md |
-| T8 | inline | pending | S9 | issues + PR |
+| T1 | inline | done | S1-S7 | 85e5b37 |
+| T2 | inline | done | S1 | f82f14d |
+| T3 | inline | done | S2, S4, S5 | 6839c59 |
+| T4 | inline | done | S3 | 57d8421 |
+| T5 | inline | done | S6 | 8cc79da |
+| T6 | inline | in_progress | S7 | verification + tracker close |
+| T7 | inline | done | S8 | 4218e2d + bd4067e |
+| T8 | inline | in_progress | S9 | issues #89-#91 + PR |
 
 ## Log
 
@@ -135,3 +135,23 @@ Every issue and every pull request created in this repository MUST be assigned t
 ### L5 — User request (verbatim, 2026-12-05)
 
 > todos los issues y PR tienen que estar asignados a mi, agregá en @AGENTS.md eso, que sea mandatorio
+
+### L6 — Implementation and verification (2026-12-05)
+
+- Issues #89, #90 and #91 created and assigned to `emiliodavola` (read-back confirmed).
+- `docker compose build robotina` exits 0. Final assertions report: Go `go1.27.4`,
+  opencode `1.19.6`, engram `3.7.2`, gentle-ai `5.1.0`, hf `2.6.0`, codegraph `1.6.7`,
+  basedpyright `1.40.2`, Python uv `3.13.13`.
+- `apt-get upgrade -s` inside the new image: **0 upgradable**. glibc
+  `2.41-12+deb13u5`, OpenSSL `3.5.10-1~deb13u1`, curl `8.14.1-2+deb13u7`, nghttp2
+  `1.64.0-1.1+deb13u2`.
+- `egress-proxy` recreated; `squid -v` reports `6.14`; config parse exits 0 and includes
+  `http_access deny FTP`.
+- `robotina` recreated; `opencode-init` and `opencode` start; `healthcheck.sh` exits 0.
+- Negative probe: a fake `/opt/data/.local/bin/jq` makes the healthcheck exit 1; removing it
+  restores exit 0.
+- Password guard: `docker compose --env-file <temp>` without
+  `ROBOTINA_OPENCODE_SERVER_PASSWORD` exits 1 with the explicit message; with it, exits 0.
+- `scripts/bump-tools.sh --check` reports all pins `al dia`, including the four new npm tools;
+  `sh -n` is clean.
+- `git diff --check` is clean.

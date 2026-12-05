@@ -124,9 +124,10 @@ imagen antes de tener esa observación.
 ## Variables de entorno
 
 `compose.yml` interpola estas variables desde un `.env` **externo y no versionado**;
-`.env.example` trae los nombres, sin valores. Cuatro son **obligatorias**: compose aborta con
+`.env.example` trae los nombres, sin valores. Cinco son **obligatorias**: compose aborta con
 un mensaje explícito si faltan, en vez de arrancar con claves vacías (`${VAR:?…}`). Las demás
-tienen default vacío (`${VAR:-}`).
+tienen default vacío (`${VAR:-}`). La password de opencode pasó a obligatoria en 2026-12: sin
+ella el stack no arranca.
 
 ```ini
 # Obligatorias
@@ -134,10 +135,10 @@ HOST_DATA_DIR=               # carpeta del host donde vive todo el estado
 ROBOTINA_TELEGRAM_BOT_TOKEN= # token emitido por @BotFather
 ROBOTINA_HERMES_MODEL_KEY=   # clave del proveedor que usa Hermes
 ROBOTINA_OPENCODE_MODEL_KEY= # clave del proveedor que usa OpenCode
+ROBOTINA_OPENCODE_SERVER_PASSWORD= # HTTP Basic del server de opencode (defensa en profundidad)
 
 # Opcionales
 ROBOTINA_TELEGRAM_ALLOWED_USERS=   # allowlist de usuarios de Telegram (ver abajo)
-ROBOTINA_OPENCODE_SERVER_PASSWORD= # HTTP Basic del server de opencode (defensa en profundidad)
 ROBOTINA_GITHUB_TOKEN=             # PAT fine-grained; ver «Autenticación de GitHub»
 ROBOTINA_HF_TOKEN=                 # token de Hugging Face
 ROBOTINA_GEMINI_API_KEY=           # clave de Google AI Studio (se publica como GEMINI_API_KEY)
@@ -561,8 +562,9 @@ OPENCODE_SERVER_PASSWORD=<algo largo y random>
 docker compose up -d robotina
 ```
 
-Por defecto puede quedar vacío, y el server avisa `server is unsecured` en su log: si ves ese
-warning, sabés que falta.
+Desde 2026-12 es **obligatoria**: `compose.yml` usa
+`${ROBOTINA_OPENCODE_SERVER_PASSWORD:?…}` y el stack no arranca si falta o está vacía. Ya no hay
+un modo «server is unsecured» por defecto.
 
 ### Modelos que opencode puede usar
 
@@ -759,9 +761,12 @@ Verificado con un token dummy: `git credential fill` para `github.com` devuelve
 ### Python: solo `uv`
 
 No se instala el `python3` del sistema para uso general. `uv` administra su propio intérprete
-(**CPython 3.13**, horneado en la imagen durante el build, así que no depende de la red en
-runtime) y `python3`/`python` son symlinks a él para que cualquier script que espere `python3`
-en el PATH siga funcionando.
+(**CPython 3.13.13**, horneado en la imagen durante el build, así que no depende de la red en
+runtime). Hay que distinguir dos resoluciones: `/opt/uv/bin/python3` es el intérprete de `uv`
+(3.13.13, el que usan `uv` y el venv de `hf`), mientras que `python3` en el PATH resuelve al
+venv del vendor (`/opt/hermes/.venv/bin/python3`, 3.13.5). El intérprete de `uv` vive en el
+volumen `robotina_uv_python`; después de un bump de Python hay que recrear el volumen (o correr
+`uv python install 3.13.13`) y el healthcheck falla si el volumen quedó viejo.
 
 El flujo correcto es por entorno virtual, **en el proyecto**:
 
@@ -789,9 +794,11 @@ HTTPS— solo 443.
 
 ### Go
 
-`go` con `GOPATH` apuntando a `/opt/data/go`: el cache de módulos y los binarios de `go install`
-sobreviven a los recreates y los ves en el host bajo `${HOST_DATA_DIR}/hermes/go`. Verificado
-bajando un módulo real.
+`go` se instala desde el tarball upstream (**Go 1.27.4**, verificado por sha256) en
+`/usr/local/go`, con symlinks en `/usr/local/bin`; ya no se usa el `golang-go` 1.24 de Debian,
+que está fuera de soporte. `GOPATH` apunta a `/opt/data/go`: el cache de módulos y los binarios
+de `go install` sobreviven a los recreates y los ves en el host bajo
+`${HOST_DATA_DIR}/hermes/go`. Verificado bajando un módulo real.
 
 Para que `go get` / `go build` funcionen se agregaron a la allowlist `proxy.golang.org`
 (GOPROXY) y `sum.golang.org` (base de checksums). La alternativa —`GOSUMDB=off`— los evitaría a
@@ -869,6 +876,41 @@ si alguna vez regenerás la config con `hermes setup`, hay que volver a aplicarl
 | `terminal.cwd: /workspace` | para que el contexto del agente y su trabajo caigan en el workspace compartido | `config.yaml.bak-cwd` |
 | `model.default` + `provider: opencode-go` | el plan Go no sirve Claude | `config.yaml.bak` |
 
+## Parches de seguridad 2026-12 (medido)
+
+La auditoría del 2026-12-05 y su aplicación están en
+`odd/tasks/security-hardening-2026-12.md` (issues #89, #90 y #91). Lo medido:
+
+| Pieza | Antes | Después |
+| --- | --- | --- |
+| `egress-proxy` | `ubuntu/squid:latest`, digest 2025-11-24, Squid 6.13-0ubuntu0.24.04.3 | `ubuntu/squid:6.6-24.04_edge@sha256:d9c34c5…`, Squid 6.14-0ubuntu0.24.04.5 (USN-8941-1) |
+| Userspace Debian | 91 paquetes actualizables (glibc u3, OpenSSL 3.5.7, curl u5, nghttp2 u1) | `apt-get upgrade -y` en el build; `apt-get upgrade -s` = 0; glibc `2.41-12+deb13u5`, OpenSSL `3.5.10-1~deb13u1`, curl `8.14.1-2+deb13u7`, nghttp2 `1.64.0-1.1+deb13u2` |
+| Go | 1.24.4 (`golang-go`) | 1.27.4 upstream + sha256 |
+| Python de `uv` | 3.13.5 en el volumen | 3.13.13 horneado y reinstalado en el volumen |
+| Pins | engram 2.2.1, gentle-ai 3.1.0, gh 2.97.0, opencode 1.18.32, codegraph 1.5.0, basedpyright 1.39.9, hf 2.0.0 | engram 3.7.2, gentle-ai 5.1.0, gh 2.106.1, opencode 1.19.6, codegraph 1.6.7, basedpyright 1.40.2, hf 2.6.0 |
+| Cadena npm | `--no-audit`, sin `--ignore-scripts`, marksman sin checksum | `--ignore-scripts` donde no hay lifecycle scripts, marksman con sha256, pins en `bump-tools.sh` |
+
+El contenedor estaba **unhealthy** porque `/opt/data/.local/bin/engram` (3.2.1) y
+`/opt/data/.local/bin/gentle-ai` (4.0.0) ensombrecían los binarios horneados. Se movieron a
+`/opt/data/.local/bin.quarantine/`; el healthcheck ahora falla si **cualquier** herramienta del
+inventario resuelve bajo `/opt/data`, y verifica los pins de `engram`, `gentle-ai`, el Python de
+`uv` y Go. Probe negativo medido: un `jq` falso en `/opt/data/.local/bin` devuelve `exit 1`; al
+quitarlo, `exit 0`.
+
+Quedan como **riesgo residual documentado**:
+
+- **Node 26.5.1** lo trae la base vendor. Upstream publica 26.14.0 (LTS) y el último tag con
+  fecha de Hermes es el que usamos; solo hay canary. Subirlo exige evaluar canary en una rama
+  aparte.
+- **R 4.5.0** lo trae Debian trixie; subir a 4.6 exige compilar desde CRAN.
+- **`python3` del PATH** sigue siendo el venv del vendor (3.13.5); el intérprete que `uv` usa y
+  hornea la imagen es 3.13.13.
+- **Secretos en entorno** y **allowlist que no filtra contenido**: ver «Puntos de atención».
+- **Dependabot security updates y GitHub Actions** siguen deshabilitados; el `dependabot.yml` es
+  inerte hasta que el owner los habilite. `scripts/bump-tools.sh --check` es el camino manual.
+- **Rotación pendiente**: si la credencial que se filtró por `GET /config/providers` no se rotó,
+  hay que rotarla; el orden está en «Rotación de credenciales».
+
 ## Puntos de atención
 
 - **La allowlist controla el destino, no el contenido.** Squid no intercepta TLS — no hay
@@ -908,6 +950,10 @@ si alguna vez regenerás la config con `hermes setup`, hay que volver a aplicarl
 
 - Docker rootless o `userns-remap` a nivel daemon: aislamiento real entre contenedor y host, no se
   resuelve desde `compose.yml`.
+- Node y R: siguen la base vendor y Debian respectivamente; su salto es un seguimiento aparte
+  (ver «Parches de seguridad 2026-12»).
+- Habilitar Dependabot security updates y GitHub Actions: es un setting del repositorio, no un
+  archivo versionado.
 - Secretos como archivos en `/run/secrets` (requiere entrypoint propio).
 - `read_only: true` en el agente: `opencode` probablemente lo tolere; Hermes escribe durante el
   arranque (config, skills, ledger) y necesita más análisis antes de intentarlo.
