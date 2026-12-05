@@ -77,3 +77,45 @@ if [ -n "${ROBOTINA_GENTLE_AI_VERSION:-}" ]; then
     exit 1
   fi
 fi
+
+# --- 5. Herramientas horneadas: ninguna puede resolverse bajo /opt/data ------
+# /opt/data/.local/bin va antes de /usr/local/bin en el PATH y es escribible por
+# el agente: una copia ahi ensombrece el binario de la imagen y rompe el
+# invariante "lo que corre es lo que la imagen fijo" (#42/#74). Se revisan todas
+# las herramientas del inventario, no solo engram y gentle-ai.
+for tool in engram gentle-ai gh jq node npm python3 R go hf taplo marksman codegraph opencode; do
+  resolved="$(command -v "$tool" 2>/dev/null || true)"
+  case "$resolved" in
+  /opt/data/*)
+    echo "healthcheck: $tool resuelve '$resolved', que vive en el bind escribible por el agente; ensombrece el binario de la imagen. Cuarentenalo (mv, no rm) y volve a correr el healthcheck." >&2
+    exit 1
+    ;;
+  esac
+done
+
+# El wrapper de opencode es la unica resolucion valida: /opt/robotina/bin va
+# primero y es root-owned. Un /usr/local/bin/opencode directo se autentica con la
+# clave de Hermes.
+opencode_path="$(command -v opencode 2>/dev/null || true)"
+if [ "$opencode_path" != "/opt/robotina/bin/opencode" ]; then
+  echo "healthcheck: opencode resuelve '${opencode_path:-nada}' en lugar de /opt/robotina/bin/opencode" >&2
+  exit 1
+fi
+
+# --- 6. Python de uv y Go: el volumen/paquete tiene que ser el horneado -------
+# El volumen robotina_uv_python puede quedar con un 3.13 viejo y tapar el que
+# hornea la imagen; el healthcheck lo hace visible.
+if [ -n "${ROBOTINA_UV_PYTHON_VERSION:-}" ]; then
+  running="$(/opt/uv/bin/python3 --version 2>/dev/null | awk '{print $2}')"
+  if [ "$running" != "$ROBOTINA_UV_PYTHON_VERSION" ]; then
+    echo "healthcheck: /opt/uv/bin/python3 reporta '${running:-desconocido}' y la imagen fijo $ROBOTINA_UV_PYTHON_VERSION (recrea el volumen robotina_uv_python o corre 'uv python install')" >&2
+    exit 1
+  fi
+fi
+if [ -n "${ROBOTINA_GO_VERSION:-}" ]; then
+  running="$(/usr/local/bin/go version 2>/dev/null | awk '{print $3}')"
+  if [ "$running" != "go${ROBOTINA_GO_VERSION}" ]; then
+    echo "healthcheck: /usr/local/bin/go reporta '${running:-desconocido}' y la imagen fijo go${ROBOTINA_GO_VERSION}" >&2
+    exit 1
+  fi
+fi
